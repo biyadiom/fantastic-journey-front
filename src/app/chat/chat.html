@@ -1,0 +1,68 @@
+<div class="shell">
+  <header class="hero">
+    <p class="eyebrow">Spring AI</p>
+    <h1>Fantastic Journey</h1>
+    <p class="lede">
+      Dialogue avec ton assistant. Les requêtes passent par
+      <code>/api/chat</code> (proxy dev → <code>localhost:8080</code>).
+    </p>
+  </header>
+
+  <section class="panel" aria-label="Conversation">
+    <div class="messages" role="log" aria-live="polite" aria-relevant="additions">
+      @if (messages().length === 0) {
+        <div class="empty">
+          <span class="empty-icon" aria-hidden="true">◇</span>
+          <p class="empty-title">Aucun message pour l’instant</p>
+          <p class="empty-hint">Écris une question ci-dessous pour commencer.</p>
+        </div>
+      }
+
+      @for (m of messages(); track m.id) {
+        <article
+          class="bubble"
+          [class.user]="m.role === 'user'"
+          [class.assistant]="m.role === 'assistant'"
+        >
+          <span class="bubble-label">{{ m.role === 'user' ? 'Vous' : 'Assistant' }}</span>
+          @if (m.pending) {
+            <div class="typing" aria-busy="true">
+              <span></span><span></span><span></span>
+            </div>
+          } @else {
+            <p class="bubble-text">{{ m.text }}</p>
+          }
+        </article>
+      }
+      <div #scrollAnchor class="scroll-anchor"></div>
+    </div>
+
+    @if (error()) {
+      <div class="banner" role="alert">{{ error() }}</div>
+    }
+
+    <div class="composer">
+      <textarea
+        class="field"
+        rows="2"
+        placeholder="Votre message…"
+        [ngModel]="input()"
+        (ngModelChange)="input.set($event)"
+        (keydown)="onKeydown($event)"
+        [disabled]="sending()"
+      ></textarea>
+      <button
+        type="button"
+        class="send"
+        (click)="send()"
+        [disabled]="sending() || !input().trim()"
+      >
+        @if (sending()) {
+          <span class="send-inner">Envoi…</span>
+        } @else {
+          <span class="send-inner">Envoyer</span>
+        }
+      </button>
+    </div>
+  </section>
+</div>

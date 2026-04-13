@@ -1,0 +1,19 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #0f1419;
+  background-image:
+    radial-gradient(ellipse 120% 80% at 50% -20%, rgba(232, 168, 124, 0.12), transparent 50%),
+    radial-gradient(ellipse 80% 50% at 100% 50%, rgba(100, 140, 180, 0.06), transparent 45%);
+  background-attachment: fixed;
+}
