@@ -6,14 +6,17 @@ import {
   viewChild,
   effect,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ChatService } from './chat.service';
+import { ChatMode, ChatService } from './chat.service';
 
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   pending?: boolean;
+  /** Mode utilisé pour ce message (pour le libellé des bulles). */
+  mode: ChatMode;
 }
 
 @Component({
@@ -29,6 +32,8 @@ export class Chat {
   protected readonly input = signal('');
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Mode courant : conversation libre ou interrogation base de données. */
+  protected readonly mode = signal<ChatMode>('chat');
 
   private readonly scrollAnchor = viewChild<ElementRef<HTMLElement>>('scrollAnchor');
 
@@ -46,10 +51,12 @@ export class Chat {
     this.error.set(null);
     this.input.set('');
 
+    const currentMode = this.mode();
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
       text,
+      mode: currentMode,
     };
     const pendingId = crypto.randomUUID();
     const pending: ChatMessage = {
@@ -57,12 +64,13 @@ export class Chat {
       role: 'assistant',
       text: '',
       pending: true,
+      mode: currentMode,
     };
 
     this.messages.update((m) => [...m, userMsg, pending]);
     this.sending.set(true);
 
-    this.chatService.sendMessage(text).subscribe({
+    this.chatService.sendMessage(text, currentMode).subscribe({
       next: (res) => {
         this.messages.update((list) =>
           list.map((msg) =>
@@ -73,14 +81,24 @@ export class Chat {
         );
         this.sending.set(false);
       },
-      error: () => {
+      error: (err: unknown) => {
         this.messages.update((list) => list.filter((m) => m.id !== pendingId));
         this.sending.set(false);
-        this.error.set(
-          'Impossible de joindre le serveur. Vérifiez que Spring Boot tourne sur le port 8080 et que le proxy est actif (`ng serve`).'
-        );
+        this.error.set(this.formatChatHttpError(err));
       },
     });
+  }
+
+  protected setMode(next: ChatMode): void {
+    if (next === this.mode()) return;
+    this.mode.set(next);
+    this.messages.set([]);
+    this.error.set(null);
+  }
+
+  protected bubbleLabel(m: ChatMessage): string {
+    if (m.role === 'user') return 'Vous';
+    return m.mode === 'db' ? 'Assistant · données' : 'Assistant';
   }
 
   protected onKeydown(ev: KeyboardEvent): void {
@@ -93,5 +111,26 @@ export class Chat {
   private scrollToBottom(): void {
     const el = this.scrollAnchor()?.nativeElement;
     el?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }
+
+  /** Message lisible selon la réponse HTTP (voir proxy.conf.json → cible du backend). */
+  private formatChatHttpError(err: unknown): string {
+    if (!(err instanceof HttpErrorResponse)) {
+      return 'Erreur inattendue lors de l’appel au chat.';
+    }
+    // status 0 : pas de réponse TCP (CORS, hors ligne, ou rien n’écoute sur le port du proxy)
+    if (err.status === 0) {
+      return (
+        'Connexion impossible vers le backend (le proxy `ng serve` envoie `/api` vers localhost:8081). ' +
+        'Démarrez Spring Boot sur ce port, ou adaptez le port dans `proxy.conf.json` si votre API tourne ailleurs.'
+      );
+    }
+    if (err.status === 404) {
+      const path = this.mode() === 'db' ? '/api/chat/db' : '/api/chat';
+      return (
+        `Endpoint introuvable (404) pour POST ${path}. Vérifiez le chemin et le préfixe d’API côté Spring.`
+      );
+    }
+    return `Erreur HTTP ${err.status}. ${err.message}`;
   }
 }

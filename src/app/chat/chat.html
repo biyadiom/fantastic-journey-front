@@ -3,18 +3,77 @@
     <p class="eyebrow">Spring AI</p>
     <h1>Fantastic Journey</h1>
     <p class="lede">
-      Dialogue avec ton assistant. Les requêtes passent par
-      <code>/api/chat</code> (proxy dev → <code>localhost:8080</code>).
+      @if (mode() === 'chat') {
+        Dialogue libre avec l’assistant — requêtes
+        <code>/api/chat</code>
+        (proxy dev → <code>localhost:8081</code>).
+      } @else {
+        Pose des questions en langage naturel sur tes données — requêtes
+        <code>/api/chat/db</code>.
+      }
     </p>
+
+    <div class="mode-wrap">
+      <div
+        class="mode-switch"
+        role="tablist"
+        aria-label="Mode de dialogue"
+      >
+        <button
+          type="button"
+          class="mode-option"
+          role="tab"
+          [class.active]="mode() === 'chat'"
+          [attr.aria-selected]="mode() === 'chat'"
+          (click)="setMode('chat')"
+        >
+          <span class="mode-option-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="mode-option-text">
+            <span class="mode-option-title">Conversation</span>
+            <span class="mode-option-sub">Assistant général</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="mode-option"
+          role="tab"
+          [class.active]="mode() === 'db'"
+          [attr.aria-selected]="mode() === 'db'"
+          (click)="setMode('db')"
+        >
+          <span class="mode-option-icon mode-option-icon--db" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <ellipse cx="12" cy="5" rx="9" ry="3" />
+              <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
+              <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
+            </svg>
+          </span>
+          <span class="mode-option-text">
+            <span class="mode-option-title">Base de données</span>
+            <span class="mode-option-sub">Interroger tes données</span>
+          </span>
+        </button>
+      </div>
+    </div>
   </header>
 
-  <section class="panel" aria-label="Conversation">
+  <section class="panel" aria-label="Conversation" [attr.data-mode]="mode()">
     <div class="messages" role="log" aria-live="polite" aria-relevant="additions">
       @if (messages().length === 0) {
         <div class="empty">
           <span class="empty-icon" aria-hidden="true">◇</span>
           <p class="empty-title">Aucun message pour l’instant</p>
-          <p class="empty-hint">Écris une question ci-dessous pour commencer.</p>
+          <p class="empty-hint">
+            @if (mode() === 'chat') {
+              Écris un message ci-dessous pour commencer.
+            } @else {
+              Décris ce que tu veux savoir sur tes données (filtres, agrégats, etc.).
+            }
+          </p>
         </div>
       }
 
@@ -23,8 +82,9 @@
           class="bubble"
           [class.user]="m.role === 'user'"
           [class.assistant]="m.role === 'assistant'"
+          [class.mode-db]="m.mode === 'db' && m.role === 'assistant'"
         >
-          <span class="bubble-label">{{ m.role === 'user' ? 'Vous' : 'Assistant' }}</span>
+          <span class="bubble-label">{{ bubbleLabel(m) }}</span>
           @if (m.pending) {
             <div class="typing" aria-busy="true">
               <span></span><span></span><span></span>
@@ -45,7 +105,7 @@
       <textarea
         class="field"
         rows="2"
-        placeholder="Votre message…"
+        [placeholder]="mode() === 'chat' ? 'Votre message…' : 'Question sur les données…'"
         [ngModel]="input()"
         (ngModelChange)="input.set($event)"
         (keydown)="onKeydown($event)"
