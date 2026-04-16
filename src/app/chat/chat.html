@@ -5,11 +5,12 @@
     <p class="lede">
       @if (mode() === 'chat') {
         Dialogue libre avec l’assistant — requêtes
-        <code>/api/chat</code>
+        <code>POST /api/chat/conversation</code>
         (proxy dev → <code>localhost:8081</code>).
       } @else {
-        Pose des questions en langage naturel sur tes données — requêtes
-        <code>/api/chat/db</code>.
+        Questions ponctuelles (sans historique) —
+        <code>POST /api/chat/ask</code>
+        (remplacez par votre endpoint base de données si différent).
       }
     </p>
 

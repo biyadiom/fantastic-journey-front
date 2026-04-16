@@ -52,6 +52,7 @@ export class Chat {
     this.input.set('');
 
     const currentMode = this.mode();
+    const priorForApi = this.messages();
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
@@ -70,12 +71,19 @@ export class Chat {
     this.messages.update((m) => [...m, userMsg, pending]);
     this.sending.set(true);
 
-    this.chatService.sendMessage(text, currentMode).subscribe({
+    this.chatService.sendMessage(text, currentMode, priorForApi).subscribe({
       next: (res) => {
+        if (res.error) {
+          this.messages.update((list) => list.filter((m) => m.id !== pendingId));
+          this.sending.set(false);
+          this.error.set(res.error);
+          return;
+        }
+        const answer = res.answer ?? '';
         this.messages.update((list) =>
           list.map((msg) =>
             msg.id === pendingId
-              ? { ...msg, text: res.reply, pending: false }
+              ? { ...msg, text: answer, pending: false }
               : msg
           )
         );
@@ -126,7 +134,8 @@ export class Chat {
       );
     }
     if (err.status === 404) {
-      const path = this.mode() === 'db' ? '/api/chat/db' : '/api/chat';
+      const path =
+        this.mode() === 'db' ? '/api/chat/ask' : '/api/chat/conversation';
       return (
         `Endpoint introuvable (404) pour POST ${path}. Vérifiez le chemin et le préfixe d’API côté Spring.`
       );
